@@ -122,6 +122,7 @@
           native: '原生工具',
           skills: 'Skills 清单',
           sys_rules: '系统规约',
+          other_baseline: '其他基线',
           tools_io: '工具载荷',
           conversation: '对话消息',
           reading: '正在读取上下文构成…',
@@ -131,6 +132,7 @@
           native: 'Native Tools',
           skills: 'Skills',
           sys_rules: 'System & Rules',
+          other_baseline: 'Other Baseline',
           tools_io: 'Tool Payloads',
           conversation: 'Conversation',
           reading: 'Reading context breakdown…',
@@ -237,6 +239,7 @@
     native: 'var(--oc-primary)',
     skills: 'var(--oc-success)',
     sys_rules: 'color-mix(in srgb, var(--oc-primary) 55%, var(--oc-fg))',
+    other_baseline: 'color-mix(in srgb, var(--oc-info) 45%, var(--oc-muted))',
     tools_io: 'var(--oc-warning)',
     conversation: 'var(--oc-muted)',
   };
@@ -281,6 +284,13 @@
         tip: i18n.sys_rules,
       },
       {
+        id: 'other_baseline',
+        label: i18n.other_baseline,
+        tokens: byId.other_baseline?.tokens || 0,
+        color: TONE_COLORS.other_baseline,
+        tip: i18n.other_baseline,
+      },
+      {
         id: 'tools_io',
         label: i18n.tools_io,
         tokens: byId.tools_io?.tokens || 0,
@@ -299,6 +309,7 @@
     rows.sort((a, b) => b.tokens - a.tokens);
 
     const linesHtml = rows
+      .filter((r) => r.id !== 'other_baseline' || r.tokens > 0)
       .map((r) => {
         const pct = (r.tokens / total) * 100;
         const barWidth = r.tokens > 0 ? Math.min(100, Math.max(2, pct)) : 0;

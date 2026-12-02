@@ -10,7 +10,7 @@ See exactly where your context budget goes in real time: **MCP server schemas & 
 
 - **Work Status Section**:
   - Embedded directly into OpenChamber's right-hand Work Status sidebar beneath `Resources`.
-  - 6 individual meter bars (`Tool Payloads`, `MCP Tools`, `Native Tools`, `Skills`, `System & Rules`, `Conversation`), dynamically sorted from highest to lowest token footprint every second.
+  - Individual meter bars (`Tool Payloads`, `MCP Tools`, `Native Tools`, `Skills`, `System & Rules`, `Conversation`, plus `Other Baseline` when the measured baseline exceeds the estimates), dynamically sorted from highest to lowest token footprint every second.
   - Click any row to open the full Context Inspector drawer panel.
 - **Full Inspector Panel**:
   - **Top KPI Cards**: Context window usage percentage (`%` + limit / remaining + baseline / dynamic tokens) and Latest Cache Hit Rate (`%` + cache read / cache write / incremental input / output tokens).
@@ -48,9 +48,21 @@ Works on **Linux, macOS, and Windows** (OpenChamber Desktop & Web `>= 2.0.0`).
 
 On OpenChamber 2.8.0 and newer, the panel's Context Window card and Total Context bar use the host's latest measured window, including the limit of the model that produced that step. An unmeasured window (such as after compaction) stays unmeasured until the next recorded step. A measurement with an unknown limit still shows the token count, without a percentage or remaining capacity.
 
-Older hosts that omit the measurement use the existing local OpenCode database and model-catalog fallback. The six-category breakdown, baseline and dynamic estimates, DCP details, and latest-step cache card keep their existing local sources, so the breakdown and host window need not total the same value.
+Older hosts that omit the measurement use the existing local OpenCode database and model-catalog fallback. The category breakdown, baseline and dynamic figures, DCP details, and latest-step cache card keep their existing local sources, so the breakdown and host window need not total the same value.
 
 The **Conversation** estimate combines user text with saved assistant text and reasoning. It is not a separate measurement of model output. The cache card's **Output** is the recorded `tokens.output` for the latest assistant record with input usage.
+
+### Baseline and dynamic
+
+The breakdown total is the latest assistant record with input usage: `input + cache.read + cache.write + output` (reasoning excluded).
+
+**Baseline** is measured, not configured. The prompt of the session's first assistant record with input usage (`input + cache.read + cache.write`) holds the fixed context plus the messages sent before it. The extension subtracts a character-based estimate of those messages. The result covers the system prompt, tool schemas, the skills list, rules, and anything the host or a plugin injects, such as text added to the first message. **Dynamic** is the total minus the baseline. The baseline is capped at the total, so dynamic is never negative.
+
+For example, a first step that records `input 2`, `cache.read 19,242`, `cache.write 39,319`, and `output 4` after a 10-character first message has a baseline of `58,563 − 2 = 58,561` and a dynamic part of `6`.
+
+The **MCP Tools**, **Native Tools**, **Skills**, and **System & Rules** rows are still local estimates. They are scaled down proportionally when they exceed the measured baseline. When they fall short, the remainder is shown as **Other Baseline** instead of being added to the conversation. Before any usage is recorded, the baseline is the sum of those estimates and the tooltip says so.
+
+The first step is measured once per session. If later steps run with a different system prompt or tool set (for example, after switching to an agent with other tools), the baseline can drift from the current fixed context. Attachments in the first message are not estimated and count toward the baseline.
 
 ### Reading the threshold bar
 
@@ -113,7 +125,7 @@ openchamber-context-inspector/
 │   └── main.js          # Drawer panel renderer & 1s live polling
 ├── status/
 │   ├── index.html       # Work Status section container
-│   └── main.js          # Compact 6-bar sorted status renderer
+│   └── main.js          # Compact sorted status bar renderer
 ├── shared/
 │   ├── model-limits.mjs # Catalog index and context-limit lookup
 │   ├── limits.test.mjs  # Lookup tests
@@ -121,6 +133,7 @@ openchamber-context-inspector/
 │   └── cache-usage.test.mjs # Cache ratio regression tests
 ├── service/
 │   ├── session-payloads.mjs # V2 and legacy conversation payload estimates
+│   ├── composition.mjs  # Measured baseline, dynamic part, and category fitting
 │   └── main.js          # Host service (node:sqlite + MCP/Skill/DCP inspector)
 ├── CHANGELOG.md
 ├── LICENSE              # MIT

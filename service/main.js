@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { readDcpThresholds } from './dcp-thresholds.mjs';
 import { readSessionPayloads } from './session-payloads.mjs';
+import { composeContext } from './composition.mjs';
 import { cacheHitRate } from '../shared/cache-usage.mjs';
 import { autoCompaction } from '../shared/compaction.mjs';
 import { createDesktopOpenCodeApi, createOpenCodeReader } from './opencode.mjs';
@@ -405,73 +406,17 @@ const server = http.createServer(async (req, res) => {
     const staticInfo = inspectStaticConfig(targetDir, liveMcps);
 
     const lastTok = sessionData?.lastTurnTokens;
-    const actualWindowTokens = lastTok
-      ? (lastTok.input || 0) + (lastTok.cache?.read || 0) + (lastTok.cache?.write || 0) + (lastTok.output || 0)
-      : 0;
-
     const cacheRead = lastTok?.cache?.read || 0;
     const cacheWrite = lastTok?.cache?.write || 0;
     const nonCachedInput = lastTok?.input || 0;
 
-    const rawUser = sessionData?.rawEstimate?.userTokens || 0;
-    const rawAssistant = sessionData?.rawEstimate?.assistantTokens || 0;
-    const rawTool = sessionData?.rawEstimate?.toolTokens || 0;
-    const rawConvTotal = rawUser + rawAssistant + rawTool;
-
-    const baseStatic = staticInfo.staticBaselineTokens;
-
-    let displayTotal = baseStatic + rawConvTotal;
-    let effectiveToolTokens = rawTool;
-    let effectiveUserTokens = rawUser;
-    let effectiveAssistantTokens = rawAssistant;
-
-    if (actualWindowTokens > 0) {
-      displayTotal = actualWindowTokens;
-      const dynamicBudget = Math.max(0, actualWindowTokens - baseStatic);
-      if (rawConvTotal > 0 && dynamicBudget > 0) {
-        const scale = dynamicBudget / rawConvTotal;
-        effectiveUserTokens = Math.round(rawUser * scale);
-        effectiveAssistantTokens = Math.round(rawAssistant * scale);
-        effectiveToolTokens = Math.max(0, dynamicBudget - effectiveUserTokens - effectiveAssistantTokens);
-      } else if (dynamicBudget === 0) {
-        effectiveUserTokens = Math.min(rawUser, 500);
-        effectiveAssistantTokens = Math.min(rawAssistant, 1500);
-        effectiveToolTokens = 0;
-      }
-    }
-
-    const categories = [
-      {
-        id: 'tools_io',
-        label: 'Tool Payloads',
-        tokens: effectiveToolTokens,
-      },
-      {
-        id: 'mcp',
-        label: 'MCP Tools',
-        tokens: staticInfo.mcpTotalTokens,
-      },
-      {
-        id: 'native',
-        label: 'Native Tools',
-        tokens: staticInfo.nativeToolsTokens,
-      },
-      {
-        id: 'skills',
-        label: 'Skills',
-        tokens: staticInfo.skillsTokens,
-      },
-      {
-        id: 'sys_rules',
-        label: 'System & Rules',
-        tokens: staticInfo.harnessTokens + staticInfo.rulesTokens,
-      },
-      {
-        id: 'conversation',
-        label: 'Conversation',
-        tokens: effectiveUserTokens + effectiveAssistantTokens,
-      },
-    ].sort((a, b) => b.tokens - a.tokens);
+    const { summary: composition, categories } = composeContext({
+      staticInfo,
+      rawEstimate: sessionData?.rawEstimate,
+      lastTurnTokens: lastTok,
+      firstTurn: sessionData?.firstTurn,
+    });
+    const displayTotal = composition.totalTokens;
 
     const dcp = inspectDcp(sessionData?.sessionId || sessionId);
     const sessionDir = typeof sessionData?.directory === 'string' && path.isAbsolute(sessionData.directory)
@@ -497,13 +442,7 @@ const server = http.createServer(async (req, res) => {
       mcpLists,
       dcp,
       summary: {
-        totalTokens: displayTotal,
-        actualWindowTokens,
-        staticBaselineTokens: baseStatic,
-        dynamicTokens: effectiveToolTokens + effectiveUserTokens + effectiveAssistantTokens,
-        userTokens: effectiveUserTokens,
-        assistantTokens: effectiveAssistantTokens,
-        toolTokens: effectiveToolTokens,
+        ...composition,
         cacheRead,
         cacheWrite,
         nonCachedInput,

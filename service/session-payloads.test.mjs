@@ -55,6 +55,27 @@ test('reads assistant and tool payloads from OpenCode V2 parts while keeping the
     toolCallCount: 2,
     rawEstimate: { userTokens: 2, assistantTokens: 4, toolTokens: Math.floor(toolChars / 4) },
     lastTurnTokens: latest,
+    firstTurn: { promptTokens: 10, priorTokens: 2 },
+  });
+});
+
+test('measures the first step prompt and estimates only the content sent before it', (t) => {
+  const { db, message, part } = fixture(t);
+  message('user', 'user', 1, { text: 'x'.repeat(40) });
+  // An interrupted step has no usage, but its content is part of the next prompt.
+  message('aborted', 'assistant', 2, { content: [] });
+  part('aborted', 0, { type: 'text', text: 'y'.repeat(20) });
+  part('aborted', 1, { type: 'tool', state: { input: 'z'.repeat(40) } });
+  message('measured', 'assistant', 3, {
+    content: [],
+    tokens: { input: 2, output: 4, reasoning: 78, cache: { read: 19_242, write: 39_319 } },
+  });
+  part('measured', 0, { type: 'text', text: 'not in its own prompt' });
+  message('later', 'assistant', 4, { content: [], tokens: { input: 9, cache: { read: 70_000 } } });
+
+  assert.deepEqual(readSessionPayloads(db, 'target').firstTurn, {
+    promptTokens: 58_563,
+    priorTokens: 10 + 5 + 10,
   });
 });
 
@@ -72,6 +93,7 @@ test('keeps inline messages on an older database without the parts table', (t) =
     toolCallCount: 1,
     rawEstimate: { userTokens: 4, assistantTokens: 4, toolTokens: 4 },
     lastTurnTokens: null,
+    firstTurn: null,
   });
 });
 
@@ -93,6 +115,7 @@ test('uses parts once per message, falls back independently, and stays in the se
     toolCallCount: 2,
     rawEstimate: { userTokens: 0, assistantTokens: 3, toolTokens: 4 },
     lastTurnTokens: null,
+    firstTurn: null,
   });
 });
 

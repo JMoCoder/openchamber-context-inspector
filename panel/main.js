@@ -58,6 +58,8 @@
           native: '原生工具',
           skills: 'Skills 清单',
           sys_rules: '系统规约',
+          other_baseline: '其他基线',
+          otherBaselineDetail: '首轮实测基线中未归入上述估算的部分',
           conversation: '对话消息',
           assistantMsgs: '助手消息',
           userMsgs: '用户消息',
@@ -73,7 +75,8 @@
           remaining: '剩余',
           baseline: '基线',
           dynamic: '动态',
-          dynamicTip: '本地构成估算，含用户消息、助手消息和工具载荷。',
+          baselineMeasuredTip: '基线：本会话首个助手步骤实测的提示 token，减去此前消息的估算值，含系统提示、工具定义、Skills 清单以及宿主或插件注入的内容。动态：当前窗口减去基线，含用户消息、助手消息和工具载荷。',
+          baselineEstimatedTip: '尚无用量记录，基线和动态均为本地估算。',
           hostContextTip: 'OpenChamber 报告的最近一个助手步骤的窗口用量。',
           unmeasured: '未测量',
           cacheRead: '缓存读取',
@@ -101,6 +104,8 @@
           native: 'Native Tools',
           skills: 'Skills',
           sys_rules: 'System & Rules',
+          other_baseline: 'Other Baseline',
+          otherBaselineDetail: 'Measured baseline not covered by the estimates above',
           conversation: 'Conversation',
           assistantMsgs: 'Assistant',
           userMsgs: 'User',
@@ -116,7 +121,8 @@
           remaining: 'Remaining',
           baseline: 'Baseline',
           dynamic: 'Dynamic',
-          dynamicTip: 'Local composition estimate: user messages, assistant messages, and tool payloads.',
+          baselineMeasuredTip: 'Baseline: prompt tokens measured on the first assistant step of this session, minus an estimate of the messages before it. It covers the system prompt, tool schemas, skills, and content injected by the host or plugins. Dynamic: the current window minus the baseline, made up of user messages, assistant messages, and tool payloads.',
+          baselineEstimatedTip: 'No usage recorded yet: baseline and dynamic are local estimates.',
           hostContextTip: 'Window usage reported by OpenChamber after the latest assistant step.',
           unmeasured: 'Unmeasured',
           cacheRead: 'Cache Read',
@@ -263,6 +269,7 @@
     native: 'var(--oc-primary)',
     skills: 'var(--oc-success)',
     sys_rules: 'color-mix(in srgb, var(--oc-primary) 55%, var(--oc-fg))',
+    other_baseline: 'color-mix(in srgb, var(--oc-info) 45%, var(--oc-muted))',
     tools_io: 'var(--oc-warning)',
     conversation: 'var(--oc-muted)',
   };
@@ -300,8 +307,9 @@
 
   function windowCard(summary, i18n, headline) {
     const { sourceTitle, tokensShort, usageLabel, limitLabel, remainingLabel } = headline;
+    const compositionTip = summary?.baselineSource === 'measured' ? i18n.baselineMeasuredTip : i18n.baselineEstimatedTip;
     const composition = summary
-      ? `<span class="sub num" title="${i18n.dynamicTip}">${i18n.baseline} ${fmt(summary.staticBaselineTokens || 0)} · ${i18n.dynamic} ${fmt(summary.dynamicTokens || 0)}</span>`
+      ? `<span class="sub num" title="${compositionTip}">${i18n.baseline} ${fmt(summary.staticBaselineTokens || 0)} · ${i18n.dynamic} ${fmt(summary.dynamicTokens || 0)}</span>`
       : '';
     return `<div class="card" data-context-window title="${sourceTitle}">
       <div class="card-top">
@@ -380,12 +388,18 @@
         label: i18n.sys_rules,
         tokens: byId.sys_rules?.tokens ?? ((staticInfo.harnessTokens || 0) + (staticInfo.rulesTokens || 0)),
       },
+      { id: 'other_baseline', label: i18n.other_baseline, tokens: byId.other_baseline?.tokens ?? 0 },
       {
         id: 'conversation',
         label: i18n.conversation,
         tokens: byId.conversation?.tokens ?? ((summary.userTokens || 0) + (summary.assistantTokens || 0)),
       },
-    ].sort((a, b) => b.tokens - a.tokens);
+    ]
+      .filter((c) => c.id !== 'other_baseline' || c.tokens > 0)
+      .sort((a, b) => b.tokens - a.tokens);
+    const categoryTokens = Object.fromEntries(unifiedCategories.map((c) => [c.id, c.tokens]));
+    // MCP server figures are estimates; keep them in step with the fitted MCP total.
+    const mcpScale = staticInfo.mcpTotalTokens > 0 ? (categoryTokens.mcp ?? 0) / staticInfo.mcpTotalTokens : 1;
 
     const modelStr = session?.model?.id
       ? `${session.model.providerID || ''} / ${session.model.id}${session.model.variant ? ` · ${session.model.variant}` : ''}`
@@ -408,7 +422,8 @@
 
     const mcpRowsHtml = activeMcps
       .map((m) => {
-        const pct = (m.tokens / total) * 100;
+        const tokens = Math.round(m.tokens * mcpScale);
+        const pct = (tokens / total) * 100;
         return `
           <div class="row">
             <div>
@@ -416,7 +431,7 @@
               <div class="pdetail">${m.tools} tools</div>
             </div>
             <span class="cell num muted">${fmtPct(pct)}</span>
-            <span class="cell num">${fmtK(m.tokens)}</span>
+            <span class="cell num">${fmtK(tokens)}</span>
           </div>
         `;
       })
@@ -445,10 +460,13 @@
       .join('');
 
     const staticItems = [
-      { name: i18n.native, detail: `${staticInfo.nativeToolsCount} tools`, tokens: staticInfo.nativeToolsTokens },
-      { name: i18n.skills, detail: `${staticInfo.skillsCount} skills`, tokens: staticInfo.skillsTokens },
-      { name: i18n.sys_rules, detail: 'Harness + AGENTS.md', tokens: (staticInfo.harnessTokens || 0) + (staticInfo.rulesTokens || 0) },
-    ].sort((a, b) => b.tokens - a.tokens);
+      { id: 'native', name: i18n.native, detail: `${staticInfo.nativeToolsCount} tools`, tokens: categoryTokens.native ?? 0 },
+      { id: 'skills', name: i18n.skills, detail: `${staticInfo.skillsCount} skills`, tokens: categoryTokens.skills ?? 0 },
+      { id: 'sys_rules', name: i18n.sys_rules, detail: 'Harness + AGENTS.md', tokens: categoryTokens.sys_rules ?? 0 },
+      { id: 'other_baseline', name: i18n.other_baseline, detail: i18n.otherBaselineDetail, tokens: categoryTokens.other_baseline ?? 0 },
+    ]
+      .filter((r) => r.id !== 'other_baseline' || r.tokens > 0)
+      .sort((a, b) => b.tokens - a.tokens);
 
     const staticSum = staticItems.reduce((a, b) => a + b.tokens, 0);
     const staticRowsHtml = staticItems
@@ -481,13 +499,13 @@
         title: i18n.grpMcp,
         count: activeMcps.length,
         color: 'var(--oc-info)',
-        tokens: staticInfo.mcpTotalTokens,
+        tokens: categoryTokens.mcp ?? 0,
         body: mcpRowsHtml,
       },
       {
         id: 'static',
         title: i18n.grpStatic,
-        count: 3,
+        count: staticItems.length,
         color: 'var(--oc-primary)',
         tokens: staticSum,
         body: staticRowsHtml,
