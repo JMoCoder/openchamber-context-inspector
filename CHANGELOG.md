@@ -2,6 +2,16 @@
 
 All notable changes to `openchamber-context-inspector` will be documented in this file.
 
+## [1.4.0] - 2026-12-02
+
+### Changed
+- Measure the **baseline** from the session's first assistant record with input usage: its prompt tokens minus an estimate of the messages sent before it. **Dynamic** is the current window minus that baseline. Before any usage is recorded, both remain local estimates, and the tooltip says which applies.
+- Fit the MCP, native tool, skills, and system rule estimates to the measured baseline. Show the part they do not explain as **Other Baseline** (其他基线) in the breakdown, Work Status section, and `MODULES` tree, instead of counting it as conversation.
+
+### Fixed
+- A short first exchange no longer reports thousands of dynamic tokens. Fixed context the estimates missed, such as host or plugin prompts and a larger skills list, was previously counted as conversation and tool payloads.
+- Breakdown categories now always add up to the total and can no longer round to a negative value.
+
 ## [1.3.0] - 2026-11-25
 
 ### Changed
