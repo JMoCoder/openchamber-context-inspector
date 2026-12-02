@@ -57,6 +57,7 @@ export function readSessionPayloads(db, sessionId) {
   let userChars = 0;
   let assistantCount = 0;
   let lastTurnTokens = null;
+  let firstTurn = null;
   const total = assistantPayload();
   for (const row of messages.iterate(sessionId)) {
     const data = parseRecord(row.data);
@@ -74,6 +75,11 @@ export function readSessionPayloads(db, sessionId) {
     const tok = data.tokens;
     if (tok && (tok.input > 0 || tok.cache?.read > 0 || tok.cache?.write > 0)) {
       lastTurnTokens = tok;
+      // The first measured prompt is the fixed context plus what was sent before it.
+      firstTurn ??= {
+        promptTokens: (tok.input || 0) + (tok.cache?.read || 0) + (tok.cache?.write || 0),
+        priorTokens: estimateTokens(userChars) + estimateTokens(total.assistantChars) + estimateTokens(total.toolChars),
+      };
     }
     const parts = projected.get(row.id);
     if (parts) {
@@ -96,5 +102,6 @@ export function readSessionPayloads(db, sessionId) {
       toolTokens: estimateTokens(total.toolChars),
     },
     lastTurnTokens,
+    firstTurn,
   };
 }
