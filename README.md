@@ -40,6 +40,8 @@ In OpenChamber:
 
 Works on **Linux, macOS, and Windows** (OpenChamber Desktop & Web `>= 2.0.0`).
 
+Like OpenCode and DCP, the inspector reads session data from `~/.local/share/opencode` on every platform, Windows included, or from `$XDG_DATA_HOME/opencode` when `XDG_DATA_HOME` is set.
+
 ---
 
 ## How It Works
@@ -128,17 +130,21 @@ openchamber-context-inspector/
 │   └── main.js          # Compact sorted status bar renderer
 ├── shared/
 │   ├── model-limits.mjs # Catalog index and context-limit lookup
-│   ├── limits.test.mjs  # Lookup tests
 │   ├── cache-usage.mjs  # Official input-token cache ratio (latest record)
-│   └── cache-usage.test.mjs # Cache ratio regression tests
+│   └── compaction.mjs   # OpenCode auto-compaction settings and threshold
 ├── service/
+│   ├── data-paths.mjs   # OpenCode data directory (XDG_DATA_HOME or ~/.local/share)
 │   ├── session-payloads.mjs # V2 and legacy conversation payload estimates
 │   ├── composition.mjs  # Measured baseline, dynamic part, and category fitting
+│   ├── dcp-thresholds.mjs # DCP thresholds from dcp.jsonc / dcp.json
+│   ├── opencode.mjs     # OpenCode server access via the Desktop host or CLI
 │   └── main.js          # Host service (node:sqlite + MCP/Skill/DCP inspector)
 ├── CHANGELOG.md
 ├── LICENSE              # MIT
 └── README.md
 ```
+
+Tests sit next to the code they cover as `*.test.mjs`. Run them with `npm test` (Node 22.13 or newer, for `node:sqlite`).
 
 ---
 
