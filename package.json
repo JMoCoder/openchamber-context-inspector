@@ -1,6 +1,6 @@
 {
   "name": "openchamber-context-inspector",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Cursor-style context breakdown for OpenChamber sessions, including OpenCode auto-compaction and DCP thresholds",
   "private": false,
   "type": "module",
@@ -10,6 +10,9 @@
     "url": "https://github.com/JMoCoder/openchamber-context-inspector.git"
   },
   "homepage": "https://github.com/JMoCoder/openchamber-context-inspector",
+  "scripts": {
+    "test": "node --test"
+  },
   "openchamber": {
     "apiVersion": 1,
     "engines": {

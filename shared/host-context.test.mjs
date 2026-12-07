@@ -6,6 +6,12 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../panel/main.js', import.meta.url), 'utf8');
 const envelope = { channel: 'openchamber.sdk', v: 1 };
+
+// The panel formats token counts in the runtime's locale: 1,000 in en-US,
+// 1.000 in en-SI. Format expected counts the same way, then escape them.
+// Usage: counts`${200} \/ ${1000}` matches "200 / 1,000" in en-US.
+const counts = (strings, ...values) => new RegExp(strings.raw.reduce((pattern, text, i) => pattern + text
+  + (i < values.length ? Number(values[i]).toLocaleString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : ''), ''));
 const omitted = Symbol('omitted');
 const session = (id, context = omitted) => ({
   id, title: id, busy: false,
@@ -179,11 +185,12 @@ test('v2.8.0 wire ready/session use native headline independently of the local d
   panel.settle(req, inspectData('alpha'));
   await setImmediate();
 
-  assert.match(panel.html(), /200 \/ 1,000/);
+  assert.match(panel.html(), counts`${200} \/ ${1000}`);
   assert.match(panel.html(), /width:20\.0%/);
-  assert.match(panel.html(), /Limit 1,000 · Remaining 800/);
-  assert.doesNotMatch(panel.html(), /600 \/ 1,000|99%/);
-  assert.match(panel.html(), /Context Breakdown[\s\S]*600 tokens/);
+  assert.match(panel.html(), counts`Limit ${1000} · Remaining ${800}`);
+  assert.match(panel.html(), counts`Baseline ${300} · Dynamic ${300}`);
+  assert.doesNotMatch(panel.html(), counts`${600} \/ ${1000}|99%`);
+  assert.match(panel.html(), counts`Context Breakdown[\s\S]*${600} tokens`);
   assert.match(panel.html(), /Conversation[\s\S]*30%/); // 180 / local 600, not / host 200
   assert.match(panel.html(), /12\.5%/);
   assert.match(panel.html(), /DCP-fixture/);
@@ -191,9 +198,9 @@ test('v2.8.0 wire ready/session use native headline independently of the local d
   assert.match(panel.html(), /class="ctx-tick native" style="left:80%"/);
 
   panel.update(session('alpha', { tokens: 300, limit: 2000 }));
-  assert.match(panel.html(), /300 \/ 2,000/);
+  assert.match(panel.html(), counts`${300} \/ ${2000}`);
   assert.match(panel.html(), /width:15\.0%/);
-  assert.match(panel.html(), /Limit 2,000 · Remaining 1,700/);
+  assert.match(panel.html(), counts`Limit ${2000} · Remaining ${1700}`);
   assert.doesNotMatch(panel.html(), /ctx-tick native/);
   assert.equal(panel.sent.length, 0, 'same-session native updates render without another local poll');
 });
@@ -229,17 +236,17 @@ test('explicit null, unknown limit, and zero stay distinct even after a local po
   assert.match(panel.html(), /Unmeasured/);
   assert.match(panel.html(), /Limit Unknown · Remaining —/);
   assert.doesNotMatch(panel.html(), /ctx-tick native/);
-  assert.doesNotMatch(panel.html(), /600 \/ 1,000/);
+  assert.doesNotMatch(panel.html(), counts`${600} \/ ${1000}`);
   assert.match(panel.html(), /DCP-fixture|12\.5%/);
 
   panel.update(session('alpha', { tokens: 450, limit: null }));
-  assert.match(panel.html(), /450 \/ Unknown/);
+  assert.match(panel.html(), counts`${450} \/ Unknown`);
   assert.match(panel.html(), /Limit Unknown · Remaining —/);
   assert.doesNotMatch(panel.html(), /Unmeasured/);
 
   panel.update(session('alpha', { tokens: 0, limit: 1000 }));
-  assert.match(panel.html(), /0 \/ 1,000/);
-  assert.match(panel.html(), /Limit 1,000 · Remaining 1,000/);
+  assert.match(panel.html(), counts`${0} \/ ${1000}`);
+  assert.match(panel.html(), counts`Limit ${1000} · Remaining ${1000}`);
   assert.match(panel.html(), />0%<\/span>/);
 });
 
@@ -251,8 +258,8 @@ test('older host omission keeps local fallback; a real null session never asks f
   panel.settle(req, inspectData('legacy'));
   await setImmediate();
 
-  assert.match(panel.html(), /600 \/ 1,000/);
-  assert.match(panel.html(), /Limit 1,000 · Remaining 400/);
+  assert.match(panel.html(), counts`${600} \/ ${1000}`);
+  assert.match(panel.html(), counts`Limit ${1000} · Remaining ${400}`);
   assert.match(panel.html(), /width:60\.0%/);
   panel.update(null);
   panel.tick();
@@ -277,7 +284,7 @@ test('A→B→A discards an older inspection with the same session ID', async ()
   assert.equal(JSON.parse(fresh.payload.body).sessionId, 'alpha');
   panel.settle(fresh, inspectData('alpha'));
   await setImmediate();
-  assert.match(panel.html(), /700 \/ 1,000/);
+  assert.match(panel.html(), counts`${700} \/ ${1000}`);
   assert.match(panel.html(), /12\.5%/);
 });
 
@@ -316,7 +323,7 @@ test('the native line refreshes independently of DCP and disappears when disable
 
   await show({ enabled: true, thresholdTokens: 800 }, true);
   assert.match(panel.html(), /DCP — \/ — · OpenCode 80%/);
-  assert.match(panel.html(), /left:80%" title="OpenCode Auto Compaction 80% \(800 tokens\)/);
+  assert.match(panel.html(), counts`left:80%" title="OpenCode Auto Compaction 80% \(${800} tokens\)`);
   assert.doesNotMatch(panel.html(), /class="ctx-tick(?: mid)?"/);
   assert.match(panel.html(), /Compression Details[\s\S]*0 blocks[\s\S]*No compression records in this session/);
   await show({ enabled: true, thresholdTokens: 700 });

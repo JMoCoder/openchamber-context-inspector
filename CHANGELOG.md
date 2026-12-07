@@ -2,6 +2,19 @@
 
 All notable changes to `openchamber-context-inspector` will be documented in this file.
 
+## [1.4.1] - 2026-12-07
+
+### Fixed
+- On Windows, read the session database and DCP state from `~/.local/share/opencode`, or `$XDG_DATA_HOME/opencode` when it is set, where OpenCode and DCP keep them on every platform. The inspector looked in `%LOCALAPPDATA%`, so Conversation, Tool Payloads, and DCP figures stayed at zero ([#3](https://github.com/JMoCoder/openchamber-context-inspector/issues/3)). Other directories are never searched, so a missing or empty data directory shows no session data instead of stale data from elsewhere.
+- Tests no longer assume en-US digit grouping and pass in locales such as en-SI.
+
+### Changed
+- Remove the unused `shared/window-card.mjs`. The panel's rendered window card is tested instead.
+- Add `npm test`, LF line endings for Windows checkouts, and a manually started test workflow for Linux, Windows, and macOS.
+
+### Contributors
+- Thanks to [@Freelancer14](https://github.com/Freelancer14) for the original fix in [#4](https://github.com/JMoCoder/openchamber-context-inspector/pull/4), [@XiaTian-AC](https://github.com/XiaTian-AC) for the diagnosis in [#3](https://github.com/JMoCoder/openchamber-context-inspector/issues/3), and [@army113](https://github.com/army113) for testing on Windows 11.
+
 ## [1.4.0] - 2026-12-02
 
 ### Changed
