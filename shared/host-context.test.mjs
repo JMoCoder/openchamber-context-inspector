@@ -188,6 +188,7 @@ test('v2.8.0 wire ready/session use native headline independently of the local d
   assert.match(panel.html(), counts`${200} \/ ${1000}`);
   assert.match(panel.html(), /width:20\.0%/);
   assert.match(panel.html(), counts`Limit ${1000} · Remaining ${800}`);
+  assert.match(panel.html(), counts`Baseline ${300} · Dynamic ${300}`);
   assert.doesNotMatch(panel.html(), counts`${600} \/ ${1000}|99%`);
   assert.match(panel.html(), counts`Context Breakdown[\s\S]*${600} tokens`);
   assert.match(panel.html(), /Conversation[\s\S]*30%/); // 180 / local 600, not / host 200
