@@ -10,6 +10,9 @@
     "url": "https://github.com/JMoCoder/openchamber-context-inspector.git"
   },
   "homepage": "https://github.com/JMoCoder/openchamber-context-inspector",
+  "scripts": {
+    "test": "node --test"
+  },
   "openchamber": {
     "apiVersion": 1,
     "engines": {
