@@ -10,6 +10,7 @@ import { composeContext } from './composition.mjs';
 import { cacheHitRate } from '../shared/cache-usage.mjs';
 import { autoCompaction } from '../shared/compaction.mjs';
 import { createDesktopOpenCodeApi, createOpenCodeReader } from './opencode.mjs';
+import { openCodeDataPaths } from './data-paths.mjs';
 
 const port = Number(process.env.OPENCHAMBER_SERVICE_PORT || process.env.OPENCHAMBER_AGENT_PORT);
 const token = process.env.OPENCHAMBER_SERVICE_TOKEN || process.env.OPENCHAMBER_AGENT_TOKEN || '';
@@ -21,26 +22,10 @@ if (!port || !token) {
 
 const HOME = os.homedir();
 const XDG_CONFIG = process.env.XDG_CONFIG_HOME || path.join(HOME, '.config');
-// OpenCode stores its data in $XDG_DATA_HOME/opencode or ~/.local/share/opencode
-// on every platform, Windows included; %LOCALAPPDATA% only when neither exists.
-const XDG_DATA = (() => {
-  const candidates = [
-    process.env.XDG_DATA_HOME,
-    path.join(HOME, '.local', 'share'),
-    process.env.LOCALAPPDATA,
-  ].filter(Boolean);
-  for (const dir of candidates) {
-    try {
-      if (fs.existsSync(path.join(dir, 'opencode'))) return dir;
-    } catch {}
-  }
-  return candidates[0] || path.join(HOME, '.local', 'share');
-})();
+const { database: OPENCODE_DB, dcpStorage: DCP_STORAGE_DIR } = openCodeDataPaths(process.env, HOME);
 
 const AGENTS_MD = path.join(XDG_CONFIG, 'opencode', 'AGENTS.md');
 const DCP_CONFIG_DIR = path.join(XDG_CONFIG, 'opencode');
-const DCP_STORAGE_DIR = path.join(XDG_DATA, 'opencode', 'storage', 'plugin', 'dcp');
-const OPENCODE_DB = path.join(XDG_DATA, 'opencode', 'opencode.db');
 
 function inspectDcp(sessionId) {
   const thresholds = readDcpThresholds(DCP_CONFIG_DIR);
