@@ -96,6 +96,9 @@
           dcpBaseTip: '全局基础阈值',
           dcpConfigAmbiguousTip: 'DCP 和 DCP-RC 的全局配置同时存在，已隐藏阈值标记。',
           autoCompaction: 'OpenCode 自动压缩',
+          nativeHeadroom: '距原生压缩线：',
+          nativeReached: '已达到或超过原生压缩线',
+          nativeEstimate: '估算：',
           autoCompactionOff: '已关闭',
           unknownWindow: '未知',
           dcpTitle: '压缩详情',
@@ -147,6 +150,9 @@
           dcpBaseTip: 'Global base thresholds',
           dcpConfigAmbiguousTip: 'Both DCP and DCP-RC global configs exist; thresholds are hidden.',
           autoCompaction: 'OpenCode Auto Compaction',
+          nativeHeadroom: 'To native compaction: ',
+          nativeReached: 'At or above the native compaction threshold',
+          nativeEstimate: 'Estimate: ',
           autoCompactionOff: 'Off',
           unknownWindow: 'Unknown',
           dcpTitle: 'Compression Details',
@@ -307,6 +313,8 @@
       : null;
     return {
       sourceTitle: fromHost ? i18n.hostContextTip : '',
+      tokens: measured && tokens >= 0 ? tokens : null,
+      fromHost,
       tokensShort: measured ? fmtK(tokens) : '—',
       tokensLabel: measured ? fmt(tokens) : '—',
       usageLabel: !measured ? i18n.unmeasured : usagePercent == null ? i18n.unknownWindow : `${usagePercent}%`,
@@ -574,8 +582,16 @@
     const nativeLabel = nativePct != null
       ? `${Number(nativePct.toFixed(1))}%`
       : summary.nativeCompaction?.enabled === false ? i18n.autoCompactionOff : i18n.unknownWindow;
-    const nativeTick = nativePct == null ? '' :
-      `<span class="ctx-tick native" style="left:${nativePct}%" title="${i18n.autoCompaction} ${nativeLabel} (${fmt(threshold)} tokens)"></span>`;
+    const nativeDistance = nativePct == null || headline.tokens == null ? null : threshold - headline.tokens;
+    const nativeDetail = nativeDistance == null ? '' : nativeDistance > 0
+      ? `${i18n.nativeHeadroom}${fmt(nativeDistance)} ${nativeDistance === 1 ? 'token' : 'tokens'}`
+      : i18n.nativeReached;
+    const nativeTitle = nativePct == null ? '' : escapeAttr(
+      `${i18n.autoCompaction} ${nativeLabel} (${fmt(threshold)} tokens)`
+      + (nativeDetail ? ` · ${headline.fromHost ? '' : i18n.nativeEstimate}${nativeDetail}` : ''),
+    );
+    const nativeTick = nativeTitle ? `<span class="ctx-tick native" style="left:${nativePct}%" title="${nativeTitle}"></span>` : '';
+    const nativeCaption = nativeTitle ? `<span title="${nativeTitle}">OpenCode ${nativeLabel}</span>` : `OpenCode ${nativeLabel}`;
     const dcpBlocks = dcp?.blocks || [];
     const dcpRowsHtml = dcpBlocks.map((b) => {
       const hasSizes = Number.isFinite(b.compressedTokens) && Number.isFinite(b.summaryTokens);
@@ -625,7 +641,7 @@
         </div>
         <div class="card-top" style="margin-top:2px">
           <span class="sub num">${i18n.used} ${usageLabel}</span>
-          <span class="sub num"${dcpTitle}>${dcpName} ${dcpLabel} · OpenCode ${nativeLabel}</span>
+          <span class="sub num"${dcpTitle}>${dcpName} ${dcpLabel} · ${nativeCaption}</span>
         </div>
       </div>
 

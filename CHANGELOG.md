@@ -4,6 +4,11 @@ All notable changes to `openchamber-context-inspector` will be documented in thi
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-14
+
+### Changed
+- Show the tokens remaining to OpenCode’s native compaction threshold when hovering its existing line or percentage label. Distinguish estimates and reached thresholds without adding a card, moving any marker, or changing the window-capacity reading ([#17](https://github.com/JMoCoder/openchamber-context-inspector/issues/17)).
+
 ## [1.5.0] - 2026-12-14
 
 ### Changed
