@@ -4,6 +4,15 @@ All notable changes to `openchamber-context-inspector` will be documented in thi
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-14
+
+### Changed
+- Keep context breakdown labels readable in the inspector and Work Status: full labels on hover, wrapping at narrow widths, and room for the token count and percentage. The compact Chinese sidebar does not widen its label column.
+- Label unused context capacity **To window limit** (**据窗口** in Chinese) so it is not confused with the distance to native compaction.
+- Separate each DCP block’s original size, summary size, and savings from the cumulative DCP counter.
+
+The existing native and DCP threshold lines and their calculations are unchanged. This release covers the readability changes from [#17](https://github.com/JMoCoder/openchamber-context-inspector/issues/17).
+
 ## [1.4.2] - 2026-12-14
 
 ### Fixed

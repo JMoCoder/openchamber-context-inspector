@@ -67,12 +67,16 @@
           grpMcp: 'MCP 服务',
           grpStatic: '系统与工具基座',
           toolPrune: '工具修剪',
-          noDcp: '当前会话暂无压缩记录',
-          compressed: '已压缩',
+          noDcp: '当前没有压缩明细',
+          cumulativeSavings: '累计节省',
+          cumulativeSavingsTip: 'DCP 记录的本会话累计节省量，不代表当前窗口减少了这么多 token。',
+          blockSizesTip: '原文 token → 摘要 token；净省仅指该条压缩记录。',
+          blockSavings: '净省',
           blocks: '块',
           ctxWindow: '上下文窗口',
           limit: '上限',
-          remaining: '剩余',
+          remaining: '据窗口',
+          remainingTip: '距窗口上限的剩余 token，不是距压缩线的 token',
           baseline: '基线',
           dynamic: '动态',
           baselineMeasuredTip: '基线：本会话首个助手步骤实测的提示 token，减去此前消息的估算值，含系统提示、工具定义、Skills 清单以及宿主或插件注入的内容。动态：当前窗口减去基线，含用户消息、助手消息和工具载荷。',
@@ -115,12 +119,15 @@
           grpMcp: 'MCP Servers',
           grpStatic: 'System & Baseline',
           toolPrune: 'Tool Prune',
-          noDcp: 'No compression records in this session',
-          compressed: 'Compressed',
+          noDcp: 'No current compression details',
+          cumulativeSavings: 'Cumulative savings',
+          cumulativeSavingsTip: 'Session savings recorded by DCP, not how much smaller the current window is.',
+          blockSizesTip: 'Original tokens → summary tokens; savings are for this block only.',
+          blockSavings: 'Saved',
           blocks: 'blocks',
           ctxWindow: 'Context Window',
           limit: 'Limit',
-          remaining: 'Remaining',
+          remaining: 'To window limit',
           baseline: 'Baseline',
           dynamic: 'Dynamic',
           baselineMeasuredTip: 'Baseline: prompt tokens measured on the first assistant step of this session, minus an estimate of the messages before it. It covers the system prompt, tool schemas, skills, and content injected by the host or plugins. Dynamic: the current window minus the baseline, made up of user messages, assistant messages, and tool payloads.',
@@ -266,6 +273,7 @@
     return v < 10 ? `${v.toFixed(1)}%` : `${Math.round(v)}%`;
   };
   const escapeText = (text) => String(text).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const escapeAttr = (text) => escapeText(text).replace(/"/g, '&quot;');
   const isDisabledMcp = (mcp) => !mcp.status || mcp.status === 'disabled';
 
   const TONE_COLORS = {
@@ -321,7 +329,7 @@
         <span class="sub num">${tokensShort}</span>
       </div>
       <span class="big num">${usageLabel}</span>
-      <span class="sub num">${i18n.limit} ${limitLabel} · ${i18n.remaining} ${remainingLabel}</span>
+      <span class="sub num"${i18n.remainingTip ? ` title="${i18n.remainingTip}"` : ''}>${i18n.limit} ${limitLabel} · ${i18n.remaining} ${remainingLabel}</span>
       ${composition}
     </div>`;
   }
@@ -416,7 +424,7 @@
         const col = TONE_COLORS[c.id] || 'var(--oc-primary)';
         return `
           <div class="meter-line">
-            <span class="what">${c.label}</span>
+            <span class="what" title="${escapeAttr(c.label)}">${c.label}</span>
             <div class="meter"><span style="width:${barWidth.toFixed(1)}%;background:${col}"></span></div>
             <span class="value num">${fmtK(c.tokens)} · ${fmtPct(pct)}</span>
           </div>
@@ -431,7 +439,7 @@
         return `
           <div class="row">
             <div>
-              <div class="pname">${escapeText(m.name)}</div>
+              <div class="pname" title="${escapeAttr(m.name)}">${escapeText(m.name)}</div>
               <div class="pdetail">${m.tools} tools</div>
             </div>
             <span class="cell num muted">${fmtPct(pct)}</span>
@@ -453,7 +461,7 @@
         return `
           <div class="row">
             <div>
-              <div class="pname">${r.name}</div>
+              <div class="pname" title="${escapeAttr(r.name)}">${r.name}</div>
               <div class="pdetail">${r.detail}</div>
             </div>
             <span class="cell num muted">${fmtPct(pct)}</span>
@@ -479,7 +487,7 @@
         return `
           <div class="row">
             <div>
-              <div class="pname">${r.name}</div>
+              <div class="pname" title="${escapeAttr(r.name)}">${r.name}</div>
               <div class="pdetail">${r.detail}</div>
             </div>
             <span class="cell num muted">${fmtPct(pct)}</span>
@@ -525,7 +533,7 @@
             <div class="group-head">
               <span class="gname">
                 <span class="dot" style="background:${g.color}"></span>
-                <b>${g.title}</b>
+                <b title="${escapeAttr(g.title)}">${g.title}</b>
                 <span class="count num">${g.count}</span>
               </span>
               <span class="cell num">${fmtPct(pct)}</span>
@@ -569,24 +577,27 @@
     const nativeTick = nativePct == null ? '' :
       `<span class="ctx-tick native" style="left:${nativePct}%" title="${i18n.autoCompaction} ${nativeLabel} (${fmt(threshold)} tokens)"></span>`;
     const dcpBlocks = dcp?.blocks || [];
-    const dcpRowsHtml = dcpBlocks
-      .map(
-        (b) => `
+    const dcpRowsHtml = dcpBlocks.map((b) => {
+      const hasSizes = Number.isFinite(b.compressedTokens) && Number.isFinite(b.summaryTokens);
+      const savings = hasSizes ? Math.max(0, b.compressedTokens - b.summaryTokens) : null;
+      const sizes = hasSizes ? `${fmtK(b.compressedTokens)} → ${fmtK(b.summaryTokens)}` : '—';
+      const savingsLabel = savings == null ? '' : ` · ${i18n.blockSavings} ${fmtK(savings)}`;
+      return `
         <div class="dcp-row">
-          <span><b>${b.id}</b> <span class="muted">${b.range}</span></span>
-          <span class="num">${fmtK(b.compressedTokens)} → ${fmtK(b.summaryTokens)}</span>
-        </div>`
-      )
-      .join('');
+          <span><b>${escapeText(b.id)}</b> <span class="muted">${escapeText(b.range ?? '')}</span></span>
+          <span class="num" title="${escapeAttr(i18n.blockSizesTip)}">${sizes}${savingsLabel}</span>
+        </div>`;
+    }).join('');
     const dcpToolRowHtml =
       (dcp?.prunedToolCount || 0) > 0
         ? `<div class="dcp-row"><span class="muted">${i18n.toolPrune} (${dcp.prunedToolCount})</span><span class="num">-${fmtK(dcp.prunedToolTokens)}</span></div>`
         : '';
     const dcpEmptyHtml = !dcpRowsHtml && !dcpToolRowHtml ? `<div class="sub">${i18n.noDcp}</div>` : '';
-    const dcpSummaryRight =
-      (dcp?.totalSavedTokens || 0) > 0
-        ? `${i18n.compressed} ${fmtK(dcp.totalSavedTokens)}`
-        : `${dcpBlocks.length} ${i18n.blocks}`;
+    const hasDcpSavings = (dcp?.totalSavedTokens || 0) > 0;
+    const dcpSummaryRight = hasDcpSavings
+      ? `${i18n.cumulativeSavings} ${fmtK(dcp.totalSavedTokens)}`
+      : `${dcpBlocks.length} ${i18n.blocks}`;
+    const dcpSavingsTitle = hasDcpSavings ? ` title="${escapeAttr(i18n.cumulativeSavingsTip)}"` : '';
 
     root.innerHTML = `
       <div class="grid">
@@ -621,7 +632,7 @@
       <div class="card">
         <div class="card-top">
           <span class="label">${i18n.dcpTitle}</span>
-          <span class="sub num">${dcpSummaryRight}</span>
+          <span class="sub num"${dcpSavingsTitle}>${dcpSummaryRight}</span>
         </div>
         <div class="dcp-list">
           ${dcpRowsHtml}

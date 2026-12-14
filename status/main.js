@@ -32,7 +32,7 @@
     if (theme.tokens.foreground) rootEl.style.setProperty('color', theme.tokens.foreground);
   }
 
-  // Exact match with official Resource Monitor STATUS_STYLE & BASE_STYLE
+  // Match the host palette; let compact rows yield label space before values.
   const STYLE = `
     html, body {
       margin: 0;
@@ -52,24 +52,25 @@
       padding: 2px 0 4px;
     }
     .line {
-      display: grid;
-      grid-template-columns: 78px minmax(0, 1fr) auto;
+      display: flex;
       align-items: center;
       gap: 8px;
       min-height: 18px;
       cursor: pointer;
     }
+    .line.compact-zh { --label-cap: 78px; }
     .line:hover .what {
       color: var(--oc-fg);
     }
     .line .what {
+      flex: 0 1 min(42%, var(--label-cap, 120px));
       color: var(--oc-muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      min-width: 0;
+      overflow-wrap: anywhere;
       transition: color 0.12s ease;
     }
     .line .value {
+      flex: none;
       text-align: right;
       white-space: nowrap;
       color: var(--oc-fg);
@@ -79,6 +80,7 @@
       margin-left: 4px;
     }
     .meter {
+      flex: 1 0 16px;
       position: relative;
       height: 4px;
       border-radius: 2px;
@@ -244,10 +246,14 @@
     conversation: 'var(--oc-muted)',
   };
 
+  const escapeAttr = (value) => String(value).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[c]);
+
   let lastStatusSig = '';
   function renderCompact(data) {
     const { summary, categories } = data;
-    const sig = JSON.stringify({ t: summary?.totalTokens, c: categories });
+    const sig = JSON.stringify({ t: summary?.totalTokens, c: categories, locale: isZh });
     if (sig === lastStatusSig) return;
     lastStatusSig = sig;
     const total = Math.max(1, summary.totalTokens);
@@ -313,8 +319,9 @@
       .map((r) => {
         const pct = (r.tokens / total) * 100;
         const barWidth = r.tokens > 0 ? Math.min(100, Math.max(2, pct)) : 0;
+        const tooltip = r.tip && r.tip !== r.label ? `${r.label} · ${r.tip}` : r.label;
         return `
-          <div class="line" data-open-panel="true" title="${r.tip}">
+          <div class="line${isZh ? ' compact-zh' : ''}" data-open-panel="true" title="${escapeAttr(tooltip)}">
             <span class="what">${r.label}</span>
             <div class="meter"><span style="width:${barWidth.toFixed(1)}%;background:${r.color}"></span></div>
             <span class="value num">${fmtK(r.tokens)} · ${fmtPct(pct)}</span>

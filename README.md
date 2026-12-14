@@ -48,7 +48,7 @@ Like OpenCode and DCP, the inspector reads session data from `~/.local/share/ope
 
 ### Context window
 
-On OpenChamber 2.8.0 and newer, the panel's Context Window card and Total Context bar use the host's latest measured window, including the limit of the model that produced that step. An unmeasured window (such as after compaction) stays unmeasured until the next recorded step. A measurement with an unknown limit still shows the token count, without a percentage or remaining capacity.
+On OpenChamber 2.8.0 and newer, the panel's Context Window card and Total Context bar use the host's latest measured window, including the limit of the model that produced that step. An unmeasured window (such as after compaction) stays unmeasured until the next recorded step. A measurement with an unknown limit still shows the token count, without a percentage or remaining capacity. “To window limit” measures unused window capacity, not tokens until the OpenCode auto-compaction marker.
 
 Older hosts that omit the measurement use the existing local OpenCode database and model-catalog fallback. The category breakdown, baseline and dynamic figures, DCP details, and latest-step cache card keep their existing local sources, so the breakdown and host window need not total the same value.
 
@@ -85,7 +85,7 @@ The line is separate from DCP and is not a provider hard limit. It is hidden whe
 
 When DCP detects a new completed OpenCode compaction, it clears the previous DCP compression blocks and tool-pruning entries for that session but keeps the cumulative DCP token savings.
 
-The card can therefore show a nonzero **Compressed** total alongside **No compression records in this session**. The empty message means there are no detail rows in the current DCP state, not that the session has never been compacted. The total is tokens saved by DCP, not a count of compactions or a measure of savings from OpenCode's native compaction.
+The card shows each current DCP entry as **original → summary · saved**. The **Cumulative savings** total comes from the session counter, so it can be nonzero alongside **No current compression details**. A per-entry saving is not the net change in the active window, and the cumulative total is not savings from OpenCode's native compaction.
 
 ### Conversation payload estimates
 

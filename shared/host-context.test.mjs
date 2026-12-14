@@ -111,7 +111,7 @@ test('MCP list cards show enabled servers above disabled ones without counting b
   assert.match(disabled, /class="sub num">1<\/span>/);
   assert.match(disabled, />github</);
   assert.doesNotMatch(disabled, /needs-auth|offline/);
-  assert.match(html, /MODULES[\s\S]*class="pname">opencode<\/div>/);
+  assert.match(html, /MODULES[\s\S]*class="pname" title="opencode">opencode<\/div>/);
 
   // A status change can move a server between cards without changing the service's arrays or totals.
   data.staticInfo.disabledMcps[0].status = 'disabled';
@@ -187,7 +187,7 @@ test('v2.8.0 wire ready/session use native headline independently of the local d
 
   assert.match(panel.html(), counts`${200} \/ ${1000}`);
   assert.match(panel.html(), /width:20\.0%/);
-  assert.match(panel.html(), counts`Limit ${1000} · Remaining ${800}`);
+  assert.match(panel.html(), counts`Limit ${1000} · To window limit ${800}`);
   assert.match(panel.html(), counts`Baseline ${300} · Dynamic ${300}`);
   assert.doesNotMatch(panel.html(), counts`${600} \/ ${1000}|99%`);
   assert.match(panel.html(), counts`Context Breakdown[\s\S]*${600} tokens`);
@@ -200,7 +200,7 @@ test('v2.8.0 wire ready/session use native headline independently of the local d
   panel.update(session('alpha', { tokens: 300, limit: 2000 }));
   assert.match(panel.html(), counts`${300} \/ ${2000}`);
   assert.match(panel.html(), /width:15\.0%/);
-  assert.match(panel.html(), counts`Limit ${2000} · Remaining ${1700}`);
+  assert.match(panel.html(), counts`Limit ${2000} · To window limit ${1700}`);
   assert.doesNotMatch(panel.html(), /ctx-tick native/);
   assert.equal(panel.sent.length, 0, 'same-session native updates render without another local poll');
 });
@@ -234,19 +234,19 @@ test('explicit null, unknown limit, and zero stay distinct even after a local po
 
   assert.match(panel.html(), /— \/ Unknown/);
   assert.match(panel.html(), /Unmeasured/);
-  assert.match(panel.html(), /Limit Unknown · Remaining —/);
+  assert.match(panel.html(), /Limit Unknown · To window limit —/);
   assert.doesNotMatch(panel.html(), /ctx-tick native/);
   assert.doesNotMatch(panel.html(), counts`${600} \/ ${1000}`);
   assert.match(panel.html(), /DCP-fixture|12\.5%/);
 
   panel.update(session('alpha', { tokens: 450, limit: null }));
   assert.match(panel.html(), counts`${450} \/ Unknown`);
-  assert.match(panel.html(), /Limit Unknown · Remaining —/);
+  assert.match(panel.html(), /Limit Unknown · To window limit —/);
   assert.doesNotMatch(panel.html(), /Unmeasured/);
 
   panel.update(session('alpha', { tokens: 0, limit: 1000 }));
   assert.match(panel.html(), counts`${0} \/ ${1000}`);
-  assert.match(panel.html(), counts`Limit ${1000} · Remaining ${1000}`);
+  assert.match(panel.html(), counts`Limit ${1000} · To window limit ${1000}`);
   assert.match(panel.html(), />0%<\/span>/);
 });
 
@@ -259,7 +259,7 @@ test('older host omission keeps local fallback; a real null session never asks f
   await setImmediate();
 
   assert.match(panel.html(), counts`${600} \/ ${1000}`);
-  assert.match(panel.html(), counts`Limit ${1000} · Remaining ${400}`);
+  assert.match(panel.html(), counts`Limit ${1000} · To window limit ${400}`);
   assert.match(panel.html(), /width:60\.0%/);
   panel.update(null);
   panel.tick();
@@ -325,7 +325,7 @@ test('the native line refreshes independently of DCP and disappears when disable
   assert.match(panel.html(), /DCP — \/ — · OpenCode 80%/);
   assert.match(panel.html(), counts`left:80%" title="OpenCode Auto Compaction 80% \(${800} tokens\)`);
   assert.doesNotMatch(panel.html(), /class="ctx-tick(?: mid)?"/);
-  assert.match(panel.html(), /Compression Details[\s\S]*0 blocks[\s\S]*No compression records in this session/);
+  assert.match(panel.html(), /Compression Details[\s\S]*0 blocks[\s\S]*No current compression details/);
   await show({ enabled: true, thresholdTokens: 700 });
   assert.match(panel.html(), /DCP — \/ — · OpenCode 70%/);
   assert.doesNotMatch(panel.html(), /left:80%/);
@@ -384,4 +384,39 @@ test('DCP-RC shows global base markers and leaves compression history intact whe
   assert.doesNotMatch(panel.html(), /class="ctx-tick(?: mid)?"/);
   assert.match(panel.html(), /class="ctx-tick native"/);
   assert.match(panel.html(), /DCP-fixture/);
+});
+
+test('window headroom, per-block savings and retained DCP totals have distinct labels', async () => {
+  const panel = setup();
+  panel.take('hello');
+  panel.emit('ready', {
+    session: session('alpha', { tokens: 250_000, limit: 400_000 }),
+    directory: '/project',
+    locale: 'zh-CN',
+  });
+  const data = inspectData('alpha', {
+    contextLimit: 400_000,
+    nativeCompaction: { enabled: true, thresholdTokens: 297_600 },
+  });
+  data.dcp = {
+    minPct: 35, maxPct: 65, configFile: 'dcp-rc.jsonc', totalSavedTokens: 24_600,
+    blocks: [{ id: '@b1@', range: 'first → last', compressedTokens: 12_000, summaryTokens: 1_800 }],
+  };
+  panel.settle(await panel.takeInspect(), data);
+  await setImmediate();
+
+  assert.match(panel.html(), counts`上限 ${400_000} · 据窗口 ${150_000}`);
+  assert.match(panel.html(), /title="系统规约">系统规约/);
+  assert.match(panel.html(), /DCP-RC 35% \/ 65% · OpenCode 74\.4%/);
+  assert.equal((panel.html().match(/class="ctx-tick/g) || []).length, 3);
+  assert.match(panel.html(), /原文 token → 摘要 token；净省仅指该条压缩记录。">12\.0k → 1\.8k · 净省 10\.2k/);
+  assert.match(panel.html(), /累计节省 24\.6k/);
+
+  panel.tick();
+  panel.settle(await panel.takeInspect(), { ...data, dcp: { ...data.dcp, blocks: [] } });
+  await setImmediate();
+
+  assert.match(panel.html(), /累计节省 24\.6k[\s\S]*当前没有压缩明细/);
+  assert.doesNotMatch(panel.html(), /净省 10\.2k/);
+  assert.equal((panel.html().match(/class="ctx-tick/g) || []).length, 3);
 });
