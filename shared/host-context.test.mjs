@@ -361,3 +361,27 @@ test('renders only DCP thresholds that can be placed on the context bar', async 
   assert.match(panel.html(), /DCP — \/ — · OpenCode Unknown/);
   assert.doesNotMatch(panel.html(), /class="ctx-tick/);
 });
+
+test('DCP-RC shows global base markers and leaves compression history intact when sources conflict', async () => {
+  const panel = setup();
+  panel.take('hello');
+  panel.ready(session('alpha', { tokens: 300, limit: 1000 }));
+  const data = inspectData('alpha');
+  data.dcp = { ...data.dcp, minPct: 35, maxPct: 65, configFile: 'dcp-rc.jsonc' };
+  panel.settle(await panel.takeInspect(), data);
+  await setImmediate();
+
+  assert.match(panel.html(), /title="Global base thresholds: dcp-rc\.jsonc">DCP-RC 35% \/ 65% · OpenCode 80%/);
+  assert.match(panel.html(), /class="ctx-tick" style="left:35%"/);
+  assert.match(panel.html(), /class="ctx-tick mid" style="left:65%"/);
+
+  panel.tick();
+  data.dcp = { ...data.dcp, configAmbiguous: true };
+  panel.settle(await panel.takeInspect(), data);
+  await setImmediate();
+
+  assert.match(panel.html(), /title="Both DCP and DCP-RC global configs exist; thresholds are hidden\.">DCP — \/ — · OpenCode 80%/);
+  assert.doesNotMatch(panel.html(), /class="ctx-tick(?: mid)?"/);
+  assert.match(panel.html(), /class="ctx-tick native"/);
+  assert.match(panel.html(), /DCP-fixture/);
+});

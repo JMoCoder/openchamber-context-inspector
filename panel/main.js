@@ -89,6 +89,8 @@
           used: '已用',
           softTip: '提醒阈值',
           midTip: '压缩阈值',
+          dcpBaseTip: '全局基础阈值',
+          dcpConfigAmbiguousTip: 'DCP 和 DCP-RC 的全局配置同时存在，已隐藏阈值标记。',
           autoCompaction: 'OpenCode 自动压缩',
           autoCompactionOff: '已关闭',
           unknownWindow: '未知',
@@ -135,6 +137,8 @@
           used: 'Used',
           softTip: 'Nudge',
           midTip: 'Compress',
+          dcpBaseTip: 'Global base thresholds',
+          dcpConfigAmbiguousTip: 'Both DCP and DCP-RC global configs exist; thresholds are hidden.',
           autoCompaction: 'OpenCode Auto Compaction',
           autoCompactionOff: 'Off',
           unknownWindow: 'Unknown',
@@ -535,9 +539,16 @@
 
     const headline = windowHeadline(summary, i18n);
     const { tokensLabel, usageLabel, limit, limitLabel, totalBarWidth } = headline;
+    const dcpConfigAmbiguous = dcp?.configAmbiguous === true;
+    const dcpConfigFile = !dcpConfigAmbiguous && ['dcp.jsonc', 'dcp.json', 'dcp-rc.jsonc', 'dcp-rc.json'].includes(dcp?.configFile)
+      ? dcp.configFile : null;
+    const dcpName = dcpConfigFile?.startsWith('dcp-rc.') ? 'DCP-RC' : 'DCP';
+    const dcpTip = dcpConfigAmbiguous ? i18n.dcpConfigAmbiguousTip
+      : dcpConfigFile ? `${i18n.dcpBaseTip}: ${dcpConfigFile}` : '';
+    const dcpTitle = dcpTip ? ` title="${dcpTip}"` : '';
     const dcpThresholds = [
-      { pct: dcpThresholdPct(dcp?.minPct, dcp?.minTokens, limit), className: 'ctx-tick', title: i18n.softTip },
-      { pct: dcpThresholdPct(dcp?.maxPct, dcp?.maxTokens, limit), className: 'ctx-tick mid', title: i18n.midTip },
+      { pct: dcpConfigAmbiguous ? null : dcpThresholdPct(dcp?.minPct, dcp?.minTokens, limit), className: 'ctx-tick', title: i18n.softTip },
+      { pct: dcpConfigAmbiguous ? null : dcpThresholdPct(dcp?.maxPct, dcp?.maxTokens, limit), className: 'ctx-tick mid', title: i18n.midTip },
     ].map((threshold) => ({
       ...threshold,
       label: threshold.pct == null ? '—' : `${Number(threshold.pct.toFixed(2))}%`,
@@ -603,7 +614,7 @@
         </div>
         <div class="card-top" style="margin-top:2px">
           <span class="sub num">${i18n.used} ${usageLabel}</span>
-          <span class="sub num">DCP ${dcpLabel} · OpenCode ${nativeLabel}</span>
+          <span class="sub num"${dcpTitle}>${dcpName} ${dcpLabel} · OpenCode ${nativeLabel}</span>
         </div>
       </div>
 

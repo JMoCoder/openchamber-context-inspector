@@ -2,6 +2,12 @@
 
 All notable changes to `openchamber-context-inspector` will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- Keep exact model IDs ahead of shared aliases so fast variants cannot replace a model’s native compaction threshold ([#15](https://github.com/JMoCoder/openchamber-context-inspector/issues/15)).
+- Display Royalcat DCP-RC’s configured global base thresholds and omit markers when both DCP config families are present ([#16](https://github.com/JMoCoder/openchamber-context-inspector/issues/16)).
+
 ## [1.4.1] - 2026-12-07
 
 ### Fixed
