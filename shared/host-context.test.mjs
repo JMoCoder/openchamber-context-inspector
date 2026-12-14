@@ -194,18 +194,28 @@ test('v2.8.0 wire ready/session use native headline independently of the local d
   assert.match(panel.html(), /Conversation[\s\S]*30%/); // 180 / local 600, not / host 200
   assert.match(panel.html(), /12\.5%/);
   assert.match(panel.html(), /DCP-fixture/);
-  assert.match(panel.html(), /DCP 57% \/ 77% · OpenCode 80%/);
-  assert.match(panel.html(), /class="ctx-tick native" style="left:80%"/);
+  assert.match(panel.html(), /DCP 57% \/ 77% · <span title="[^"]+">OpenCode 80%/);
+  assert.match(panel.html(), counts`class="ctx-tick native" style="left:80%" title="OpenCode Auto Compaction 80% \(${800} tokens\) · To native compaction: ${600} tokens"`);
+  assert.match(panel.html(), counts`title="OpenCode Auto Compaction 80% \(${800} tokens\) · To native compaction: ${600} tokens">OpenCode 80%`);
+
+  panel.update(session('alpha', { tokens: 799, limit: 1000 }));
+  assert.match(panel.html(), /To native compaction: 1 token"/);
+  panel.update(session('alpha', { tokens: 800, limit: 1000 }));
+  assert.match(panel.html(), /At or above the native compaction threshold/);
+  panel.update(session('alpha', { tokens: 900, limit: 1000 }));
+  assert.match(panel.html(), /At or above the native compaction threshold/);
+  assert.doesNotMatch(panel.html(), /To native compaction:/);
 
   panel.update(session('alpha', { tokens: 300, limit: 2000 }));
   assert.match(panel.html(), counts`${300} \/ ${2000}`);
   assert.match(panel.html(), /width:15\.0%/);
   assert.match(panel.html(), counts`Limit ${2000} · To window limit ${1700}`);
   assert.doesNotMatch(panel.html(), /ctx-tick native/);
+  assert.doesNotMatch(panel.html(), /To native compaction:|At or above the native compaction threshold/);
   assert.equal(panel.sent.length, 0, 'same-session native updates render without another local poll');
 });
 
-test('Chinese threshold caption shows only OpenCode and the percentage', async () => {
+test('Chinese threshold caption keeps headroom in the tooltip only', async () => {
   const panel = setup();
   panel.take('hello');
   panel.emit('ready', { session: session('alpha', { tokens: 200, limit: 628_000 }), directory: '/project', locale: 'zh-CN' });
@@ -217,8 +227,9 @@ test('Chinese threshold caption shows only OpenCode and the percentage', async (
   panel.settle(req, { ...data, dcp: { ...data.dcp, minPct: 40, maxPct: 60 } });
   await setImmediate();
 
-  assert.match(panel.html(), />DCP 40% \/ 60% · OpenCode 75\.6%<\/span>/);
-  assert.match(panel.html(), /title="OpenCode 自动压缩 75\.6% \(/);
+  assert.match(panel.html(), />DCP 40% \/ 60% · <span title="[^"]+">OpenCode 75\.6%<\/span><\/span>/);
+  assert.match(panel.html(), counts`title="OpenCode 自动压缩 75\.6% \(${475_000} tokens\) · 距原生压缩线：${474_800} tokens"`);
+  assert.doesNotMatch(panel.html(), />[^<]*距原生压缩线：/);
 });
 
 test('explicit null, unknown limit, and zero stay distinct even after a local poll', async () => {
@@ -235,6 +246,7 @@ test('explicit null, unknown limit, and zero stay distinct even after a local po
   assert.match(panel.html(), /— \/ Unknown/);
   assert.match(panel.html(), /Unmeasured/);
   assert.match(panel.html(), /Limit Unknown · To window limit —/);
+  assert.doesNotMatch(panel.html(), /To native compaction:/);
   assert.doesNotMatch(panel.html(), /ctx-tick native/);
   assert.doesNotMatch(panel.html(), counts`${600} \/ ${1000}`);
   assert.match(panel.html(), /DCP-fixture|12\.5%/);
@@ -242,6 +254,7 @@ test('explicit null, unknown limit, and zero stay distinct even after a local po
   panel.update(session('alpha', { tokens: 450, limit: null }));
   assert.match(panel.html(), counts`${450} \/ Unknown`);
   assert.match(panel.html(), /Limit Unknown · To window limit —/);
+  assert.doesNotMatch(panel.html(), /To native compaction:/);
   assert.doesNotMatch(panel.html(), /Unmeasured/);
 
   panel.update(session('alpha', { tokens: 0, limit: 1000 }));
@@ -260,6 +273,7 @@ test('older host omission keeps local fallback; a real null session never asks f
 
   assert.match(panel.html(), counts`${600} \/ ${1000}`);
   assert.match(panel.html(), counts`Limit ${1000} · To window limit ${400}`);
+  assert.match(panel.html(), /Estimate: To native compaction: 200 tokens/);
   assert.match(panel.html(), /width:60\.0%/);
   panel.update(null);
   panel.tick();
@@ -322,12 +336,12 @@ test('the native line refreshes independently of DCP and disappears when disable
   };
 
   await show({ enabled: true, thresholdTokens: 800 }, true);
-  assert.match(panel.html(), /DCP — \/ — · OpenCode 80%/);
+  assert.match(panel.html(), /DCP — \/ — · <span title="[^"]+">OpenCode 80%/);
   assert.match(panel.html(), counts`left:80%" title="OpenCode Auto Compaction 80% \(${800} tokens\)`);
   assert.doesNotMatch(panel.html(), /class="ctx-tick(?: mid)?"/);
   assert.match(panel.html(), /Compression Details[\s\S]*0 blocks[\s\S]*No current compression details/);
   await show({ enabled: true, thresholdTokens: 700 });
-  assert.match(panel.html(), /DCP — \/ — · OpenCode 70%/);
+  assert.match(panel.html(), /DCP — \/ — · <span title="[^"]+">OpenCode 70%/);
   assert.doesNotMatch(panel.html(), /left:80%/);
   for (const [status, label] of [[{ enabled: false }, 'Off'], [null, 'Unknown']]) {
     await show(status);
@@ -347,13 +361,13 @@ test('renders only DCP thresholds that can be placed on the context bar', async 
   };
 
   await show({ minPct: 0, maxPct: null });
-  assert.match(panel.html(), /DCP 0% \/ — · OpenCode 80%/);
+  assert.match(panel.html(), /DCP 0% \/ — · <span title="[^"]+">OpenCode 80%/);
   assert.match(panel.html(), /class="ctx-tick" style="left:0%"/);
   assert.doesNotMatch(panel.html(), /class="ctx-tick mid"/);
 
   panel.tick();
   await show({ minPct: -5, maxTokens: 625 });
-  assert.match(panel.html(), /DCP — \/ 62.5% · OpenCode 80%/);
+  assert.match(panel.html(), /DCP — \/ 62.5% · <span title="[^"]+">OpenCode 80%/);
   assert.doesNotMatch(panel.html(), /class="ctx-tick"/);
   assert.match(panel.html(), /class="ctx-tick mid" style="left:62.5%"/);
 
@@ -371,7 +385,7 @@ test('DCP-RC shows global base markers and leaves compression history intact whe
   panel.settle(await panel.takeInspect(), data);
   await setImmediate();
 
-  assert.match(panel.html(), /title="Global base thresholds: dcp-rc\.jsonc">DCP-RC 35% \/ 65% · OpenCode 80%/);
+  assert.match(panel.html(), /title="Global base thresholds: dcp-rc\.jsonc">DCP-RC 35% \/ 65% · <span title="[^"]+">OpenCode 80%/);
   assert.match(panel.html(), /class="ctx-tick" style="left:35%"/);
   assert.match(panel.html(), /class="ctx-tick mid" style="left:65%"/);
 
@@ -380,7 +394,7 @@ test('DCP-RC shows global base markers and leaves compression history intact whe
   panel.settle(await panel.takeInspect(), data);
   await setImmediate();
 
-  assert.match(panel.html(), /title="Both DCP and DCP-RC global configs exist; thresholds are hidden\.">DCP — \/ — · OpenCode 80%/);
+  assert.match(panel.html(), /title="Both DCP and DCP-RC global configs exist; thresholds are hidden\.">DCP — \/ — · <span title="[^"]+">OpenCode 80%/);
   assert.doesNotMatch(panel.html(), /class="ctx-tick(?: mid)?"/);
   assert.match(panel.html(), /class="ctx-tick native"/);
   assert.match(panel.html(), /DCP-fixture/);
@@ -407,7 +421,8 @@ test('window headroom, per-block savings and retained DCP totals have distinct l
 
   assert.match(panel.html(), counts`上限 ${400_000} · 据窗口 ${150_000}`);
   assert.match(panel.html(), /title="系统规约">系统规约/);
-  assert.match(panel.html(), /DCP-RC 35% \/ 65% · OpenCode 74\.4%/);
+  assert.match(panel.html(), /DCP-RC 35% \/ 65% · <span title="[^"]+">OpenCode 74\.4%/);
+  assert.match(panel.html(), counts`OpenCode 自动压缩 74\.4% \(${297_600} tokens\) · 距原生压缩线：${47_600} tokens`);
   assert.equal((panel.html().match(/class="ctx-tick/g) || []).length, 3);
   assert.match(panel.html(), /原文 token → 摘要 token；净省仅指该条压缩记录。">12\.0k → 1\.8k · 净省 10\.2k/);
   assert.match(panel.html(), /累计节省 24\.6k/);
