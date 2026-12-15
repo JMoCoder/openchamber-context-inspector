@@ -294,6 +294,26 @@
 
   let lastPanelSig = '';
 
+  function thresholdMarkers(markers) {
+    const visible = markers.filter(({ pct }) => pct != null);
+    // A coincident marker keeps the tooltip of the last (visually topmost) line.
+    const byPosition = [...new Map(visible.map((marker) => [marker.pct, marker])).values()]
+      .sort((a, b) => a.pct - b.pct);
+    const lines = visible.map(({ pct, className, title }) =>
+      `<span class="${className}" style="left:${pct}%" title="${title}"></span>`
+    ).join('');
+    const targets = byPosition.map(({ pct, title }, i) => {
+      const previous = byPosition[i - 1]?.pct;
+      const next = byPosition[i + 1]?.pct;
+      // Cap each hit area at the midpoint to the neighboring marker. CSS
+      // resolves the percentages again when the sidebar is resized.
+      const start = previous == null ? '0%' : `calc(${(previous + pct) / 2}% + 0.75px)`;
+      const end = next == null ? '100%' : `calc(${(pct + next) / 2}% + 0.75px)`;
+      return `<span class="ctx-hover-target" style="--tick:${pct}%;--start:${start};--end:${end}" title="${title}"></span>`;
+    }).join('');
+    return lines + targets;
+  }
+
   function dcpThresholdPct(percent, tokens, limit) {
     if (Number.isFinite(percent) && percent >= 0 && percent <= 100) return percent;
     if (limit != null && Number.isFinite(tokens) && tokens >= 0 && tokens <= limit) {
@@ -570,9 +590,6 @@
       label: threshold.pct == null ? '—' : `${Number(threshold.pct.toFixed(2))}%`,
     }));
     const dcpLabel = dcpThresholds.map(({ label }) => label).join(' / ');
-    const dcpTicks = dcpThresholds.map(({ pct, className, title, label }) => pct == null ? '' :
-      `<span class="${className}" style="left:${pct}%" title="${title} ${label}"></span>`
-    ).join('');
     const threshold = summary.nativeCompaction?.thresholdTokens;
     // The host can still be showing a step from a different model.
     const nativePct = limit != null && limit === summary.contextLimit
@@ -590,7 +607,12 @@
       `${i18n.autoCompaction} ${nativeLabel} (${fmt(threshold)} tokens)`
       + (nativeDetail ? ` · ${headline.fromHost ? '' : i18n.nativeEstimate}${nativeDetail}` : ''),
     );
-    const nativeTick = nativeTitle ? `<span class="ctx-tick native" style="left:${nativePct}%" title="${nativeTitle}"></span>` : '';
+    const ticks = thresholdMarkers([
+      ...dcpThresholds.map(({ pct, className, title, label }) => ({
+        pct, className, title: escapeAttr(`${title} ${label}`),
+      })),
+      { pct: nativePct, className: 'ctx-tick native', title: nativeTitle },
+    ]);
     const nativeCaption = nativeTitle ? `<span title="${nativeTitle}">OpenCode ${nativeLabel}</span>` : `OpenCode ${nativeLabel}`;
     const dcpBlocks = dcp?.blocks || [];
     const dcpRowsHtml = dcpBlocks.map((b) => {
@@ -636,8 +658,7 @@
         </div>
         <div class="ctx-track">
           <span class="ctx-fill" style="width:${totalBarWidth.toFixed(1)}%"></span>
-          ${dcpTicks}
-          ${nativeTick}
+          ${ticks}
         </div>
         <div class="card-top" style="margin-top:2px">
           <span class="sub num">${i18n.used} ${usageLabel}</span>
