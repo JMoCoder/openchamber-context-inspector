@@ -435,3 +435,19 @@ test('window headroom, per-block savings and retained DCP totals have distinct l
   assert.doesNotMatch(panel.html(), /净省 10\.2k/);
   assert.equal((panel.html().match(/class="ctx-tick/g) || []).length, 3);
 });
+
+test('threshold hover zones split at neighboring markers and coincident lines share one target', async () => {
+  const panel = setup();
+  panel.take('hello');
+  panel.ready(session('alpha', { tokens: 300, limit: 1000 }));
+  const data = inspectData('alpha');
+  data.dcp = { minPct: 79, maxPct: 80 };
+  panel.settle(await panel.takeInspect(), data);
+  await setImmediate();
+
+  const html = panel.html();
+  assert.match(html, /class="ctx-tick mid" style="left:80%"/);
+  assert.equal((html.match(/class="ctx-hover-target"/g) || []).length, 2);
+  assert.match(html, /class="ctx-hover-target" style="--tick:79%;--start:0%;--end:calc\(79\.5% \+ 0\.75px\)"/);
+  assert.match(html, /class="ctx-hover-target" style="--tick:80%;--start:calc\(79\.5% \+ 0\.75px\);--end:100%" title="OpenCode Auto Compaction/);
+});

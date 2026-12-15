@@ -53,9 +53,17 @@
     .meter > span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; transition: width .4s ease; }
     .ctx-track { position: relative; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--oc-fg) 8%, transparent); margin: 2px 0; }
     .ctx-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--oc-primary); transition: width .4s ease; }
-    .ctx-tick { position: absolute; top: -3px; bottom: -3px; width: 1.5px; border-radius: 1px; background: var(--oc-info); }
+    .ctx-tick { position: absolute; top: -3px; bottom: -3px; width: 1.5px; border-radius: 1px; background: var(--oc-info); pointer-events: none; }
     .ctx-tick.mid { background: var(--oc-warning); }
     .ctx-tick.native { background: var(--oc-error); }
+    /* 12px hit width centered on the existing 1.5px painted line. */
+    .ctx-hover-target {
+      position: absolute;
+      top: -3px;
+      bottom: -3px;
+      left: max(var(--start), calc(var(--tick) - 5.25px));
+      right: max(0px, calc(100% - var(--end)), calc(100% - var(--tick) - 6.75px));
+    }
     .dcp-list { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
     .dcp-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 3px 12px; font-size: 11.5px; }
     .dcp-row > span { min-width: 0; overflow-wrap: anywhere; }
