@@ -4,6 +4,11 @@ All notable changes to `openchamber-context-inspector` will be documented in thi
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-15
+
+### Changed
+- Expand the invisible hover area of the OpenCode and DCP threshold markers without changing their appearance or threshold calculations ([#21](https://github.com/JMoCoder/openchamber-context-inspector/pull/21)).
+
 ## [1.5.1] - 2026-12-14
 
 ### Changed
