@@ -70,8 +70,9 @@
           noDcp: '当前没有压缩明细',
           cumulativeSavings: '累计节省',
           cumulativeSavingsTip: 'DCP 记录的本会话累计节省量，不代表当前窗口减少了这么多 token。',
-          blockSizesTip: '原文 token → 摘要 token；净省仅指该条压缩记录。',
+          blockSizesTip: '压缩前（新增原文及本次替换的旧摘要）→ 新摘要，单位为 token。— 表示数据不全。',
           blockSavings: '净省',
+          blockGrowth: '净增',
           blocks: '块',
           ctxWindow: '上下文窗口',
           limit: '上限',
@@ -125,8 +126,9 @@
           noDcp: 'No current compression details',
           cumulativeSavings: 'Cumulative savings',
           cumulativeSavingsTip: 'Session savings recorded by DCP, not how much smaller the current window is.',
-          blockSizesTip: 'Original tokens → summary tokens; savings are for this block only.',
+          blockSizesTip: 'Input tokens (new messages and replaced summaries) → new summary tokens. A dash means data is missing.',
           blockSavings: 'Saved',
+          blockGrowth: 'Added',
           blocks: 'blocks',
           ctxWindow: 'Context Window',
           limit: 'Limit',
@@ -615,11 +617,18 @@
     ]);
     const nativeCaption = nativeTitle ? `<span title="${nativeTitle}">OpenCode ${nativeLabel}</span>` : `OpenCode ${nativeLabel}`;
     const dcpBlocks = dcp?.blocks || [];
+    const formatBlockSize = tokens => Number.isFinite(tokens) ? fmtK(tokens) : '—';
     const dcpRowsHtml = dcpBlocks.map((b) => {
-      const hasSizes = Number.isFinite(b.compressedTokens) && Number.isFinite(b.summaryTokens);
-      const savings = hasSizes ? Math.max(0, b.compressedTokens - b.summaryTokens) : null;
-      const sizes = hasSizes ? `${fmtK(b.compressedTokens)} → ${fmtK(b.summaryTokens)}` : '—';
-      const savingsLabel = savings == null ? '' : ` · ${i18n.blockSavings} ${fmtK(savings)}`;
+      // Older services omit beforeTokens. Missing summaries can make savings
+      // look like a tie or growth. An explicit null means unknown.
+      const { beforeTokens = b.compressedTokens, summaryTokens } = b;
+      const hasSizes = Number.isFinite(beforeTokens) && Number.isFinite(summaryTokens);
+      const savings = b.beforeTokens === undefined
+        ? (beforeTokens > summaryTokens ? beforeTokens - summaryTokens : null)
+        : b.savedTokens;
+      const sizes = `${formatBlockSize(beforeTokens)} → ${formatBlockSize(summaryTokens)}`;
+      const label = savings < 0 ? i18n.blockGrowth : i18n.blockSavings;
+      const savingsLabel = hasSizes && Number.isFinite(savings) ? ` · ${label} ${fmtK(Math.abs(savings))}` : '';
       return `
         <div class="dcp-row">
           <span><b>${escapeText(b.id)}</b> <span class="muted">${escapeText(b.range ?? '')}</span></span>

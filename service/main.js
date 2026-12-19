@@ -5,6 +5,7 @@ import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { readDcpThresholds } from './dcp-thresholds.mjs';
+import { dcpBlocks } from './dcp-blocks.mjs';
 import { readSessionPayloads } from './session-payloads.mjs';
 import { composeContext } from './composition.mjs';
 import { cacheHitRate } from '../shared/cache-usage.mjs';
@@ -30,7 +31,7 @@ const DCP_CONFIG_DIR = path.join(XDG_CONFIG, 'opencode');
 function inspectDcp(sessionId) {
   const thresholds = readDcpThresholds(DCP_CONFIG_DIR);
 
-  const blocks = [];
+  let blocks = [];
   let prunedToolCount = 0;
   let prunedToolTokens = 0;
   let totalSavedTokens = 0;
@@ -47,22 +48,7 @@ function inspectDcp(sessionId) {
           prunedToolCount++;
           prunedToolTokens += Number(v || 0);
         }
-        const blocksObj = d?.prune?.messages?.blocksById || {};
-        for (const b of Object.values(blocksObj)) {
-          if (!b || typeof b !== 'object') continue;
-          blocks.push({
-            id: `@b${b.blockId}@`,
-            topic: b.topic || 'Compressed Block',
-            range: `${b.startId || ''} → ${b.endId || ''}`,
-            compressedTokens: Number(b.compressedTokens || 0),
-            summaryTokens: Number(b.summaryTokens || 0),
-            savedTokens: Math.max(0, Number(b.compressedTokens || 0) - Number(b.summaryTokens || 0)),
-            durationMs: Number(b.durationMs || 0),
-            msgCount: Array.isArray(b.directMessageIds) ? b.directMessageIds.length : 0,
-            toolCount: Array.isArray(b.directToolIds) ? b.directToolIds.length : 0,
-            active: Boolean(b.active),
-          });
-        }
+        blocks = dcpBlocks(d?.prune?.messages?.blocksById || {});
         const n = d?.nudges || {};
         pendingNudges =
           (Array.isArray(n.contextLimitAnchors) ? n.contextLimitAnchors.length : 0) +

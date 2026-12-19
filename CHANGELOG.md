@@ -4,6 +4,9 @@ All notable changes to `openchamber-context-inspector` will be documented in thi
 
 ## [Unreleased]
 
+### Fixed
+- Include replaced summaries in each DCP block's input and savings. Compression Details now labels actual growth as **Added** and omits the difference when counts are incomplete.
+
 ## [1.5.2] - 2026-12-15
 
 ### Changed
