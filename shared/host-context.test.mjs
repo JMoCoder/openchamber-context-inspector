@@ -424,7 +424,7 @@ test('window headroom, per-block savings and retained DCP totals have distinct l
   assert.match(panel.html(), /DCP-RC 35% \/ 65% · <span title="[^"]+">OpenCode 74\.4%/);
   assert.match(panel.html(), counts`OpenCode 自动压缩 74\.4% \(${297_600} tokens\) · 距原生压缩线：${47_600} tokens`);
   assert.equal((panel.html().match(/class="ctx-tick/g) || []).length, 3);
-  assert.match(panel.html(), /原文 token → 摘要 token；净省仅指该条压缩记录。">12\.0k → 1\.8k · 净省 10\.2k/);
+  assert.match(panel.html(), /12\.0k → 1\.8k · 净省 10\.2k/);
   assert.match(panel.html(), /累计节省 24\.6k/);
 
   panel.tick();
@@ -435,6 +435,30 @@ test('window headroom, per-block savings and retained DCP totals have distinct l
   assert.doesNotMatch(panel.html(), /净省 10\.2k/);
   assert.equal((panel.html().match(/class="ctx-tick/g) || []).length, 3);
 });
+
+for (const [locale, saved, added] of [['zh-CN', '净省', '净增'], ['en-US', 'Saved', 'Added']]) {
+  test(`DCP shows the full input, growth and incomplete records in ${locale}`, async () => {
+    const panel = setup();
+    panel.take('hello');
+    panel.emit('ready', { session: session('alpha'), directory: '/project', locale });
+    const data = inspectData('alpha');
+    data.dcp.blocks = [
+      { id: 'nested', compressedTokens: 10_208, beforeTokens: 65_686, summaryTokens: 57_874, savedTokens: 7_812 },
+      { id: 'grew', compressedTokens: 800, beforeTokens: 800, summaryTokens: 830, savedTokens: -30 },
+      { id: 'unknown', compressedTokens: 500, beforeTokens: null, summaryTokens: 300, savedTokens: null },
+      { id: 'legacy', compressedTokens: 100, summaryTokens: 400, savedTokens: 0 },
+    ];
+    panel.settle(await panel.takeInspect(), data);
+    await setImmediate();
+
+    const html = panel.html();
+    assert.ok(html.includes(`65.7k → 57.9k · ${saved} 7.8k`));
+    assert.ok(html.includes(`800 → 830 · ${added} 30`));
+    assert.match(html, /— → 300<\/span>/);
+    // An older service may have omitted the previous summaries from the input.
+    assert.match(html, /100 → 400<\/span>/);
+  });
+}
 
 test('threshold hover zones split at neighboring markers and coincident lines share one target', async () => {
   const panel = setup();

@@ -85,7 +85,9 @@ The line is separate from DCP and is not a provider hard limit. It is hidden whe
 
 When DCP detects a new completed OpenCode compaction, it clears the previous DCP compression blocks and tool-pruning entries for that session but keeps the cumulative DCP token savings.
 
-The card shows each current DCP entry as **original → summary · saved**. The **Cumulative savings** total comes from the session counter, so it can be nonzero alongside **No current compression details**. A per-entry saving is not the net change in the active window, and the cumulative total is not savings from OpenCode's native compaction.
+Each row shows **input → new summary** and the estimated tokens **Saved** or **Added** by that compression. The input includes newly compressed messages and each summary the block directly replaced. Earlier summaries nested inside those inputs already count once. For example, replacing a 5k summary and 2k of new messages with a 6k summary saves 1k. If a required count or referenced summary is missing, the panel shows a dash for the unknown size and omits the difference.
+
+The **Cumulative savings** total comes from DCP's session counter. It can remain nonzero alongside **No current compression details**. These figures describe DCP operations, separate from changes in the active window or OpenCode's native compaction.
 
 ### Conversation payload estimates
 
@@ -136,6 +138,7 @@ openchamber-context-inspector/
 │   ├── data-paths.mjs   # OpenCode data directory (XDG_DATA_HOME or ~/.local/share)
 │   ├── session-payloads.mjs # V2 and legacy conversation payload estimates
 │   ├── composition.mjs  # Measured baseline, dynamic part, and category fitting
+│   ├── dcp-blocks.mjs   # Compression inputs, summary sizes, and per-block savings
 │   ├── dcp-thresholds.mjs # Global base thresholds for DCP and DCP-RC
 │   ├── opencode.mjs     # OpenCode server access via the Desktop host or CLI
 │   └── main.js          # Host service (node:sqlite + MCP/Skill/DCP inspector)
