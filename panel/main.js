@@ -619,12 +619,12 @@
     const dcpBlocks = dcp?.blocks || [];
     const formatBlockSize = tokens => Number.isFinite(tokens) ? fmtK(tokens) : '—';
     const dcpRowsHtml = dcpBlocks.map((b) => {
-      // Older services omit beforeTokens. Their smaller input can look like
-      // growth when a summary was replaced. An explicit null means unknown.
+      // Older services omit beforeTokens. Missing summaries can make savings
+      // look like a tie or growth. An explicit null means unknown.
       const { beforeTokens = b.compressedTokens, summaryTokens } = b;
       const hasSizes = Number.isFinite(beforeTokens) && Number.isFinite(summaryTokens);
       const savings = b.beforeTokens === undefined
-        ? (beforeTokens >= summaryTokens ? beforeTokens - summaryTokens : null)
+        ? (beforeTokens > summaryTokens ? beforeTokens - summaryTokens : null)
         : b.savedTokens;
       const sizes = `${formatBlockSize(beforeTokens)} → ${formatBlockSize(summaryTokens)}`;
       const label = savings < 0 ? i18n.blockGrowth : i18n.blockSavings;

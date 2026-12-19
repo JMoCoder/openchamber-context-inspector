@@ -447,6 +447,8 @@ for (const [locale, saved, added] of [['zh-CN', '净省', '净增'], ['en-US', '
       { id: 'grew', compressedTokens: 800, beforeTokens: 800, summaryTokens: 830, savedTokens: -30 },
       { id: 'unknown', compressedTokens: 500, beforeTokens: null, summaryTokens: 300, savedTokens: null },
       { id: 'legacy', compressedTokens: 100, summaryTokens: 400, savedTokens: 0 },
+      { id: 'legacy-tie', compressedTokens: 200, summaryTokens: 200, savedTokens: 0 },
+      { id: 'tie', compressedTokens: 150, beforeTokens: 250, summaryTokens: 250, savedTokens: 0 },
     ];
     panel.settle(await panel.takeInspect(), data);
     await setImmediate();
@@ -457,6 +459,8 @@ for (const [locale, saved, added] of [['zh-CN', '净省', '净增'], ['en-US', '
     assert.match(html, /— → 300<\/span>/);
     // An older service may have omitted the previous summaries from the input.
     assert.match(html, /100 → 400<\/span>/);
+    assert.match(html, /200 → 200<\/span>/);
+    assert.ok(html.includes(`250 → 250 · ${saved} 0`));
   });
 }
 
