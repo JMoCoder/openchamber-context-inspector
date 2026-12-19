@@ -4,8 +4,10 @@ All notable changes to `openchamber-context-inspector` will be documented in thi
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-19
+
 ### Fixed
-- Include replaced summaries in each DCP block's input and savings. Compression Details now labels actual growth as **Added** and omits the difference when counts are incomplete.
+- Include replaced summaries in each DCP block's input and savings. Compression Details now labels actual growth as **Added** and omits the difference when counts are incomplete ([#22](https://github.com/JMoCoder/openchamber-context-inspector/pull/22)).
 
 ## [1.5.2] - 2026-12-15
 

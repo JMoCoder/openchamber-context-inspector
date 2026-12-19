@@ -1,6 +1,6 @@
 {
   "name": "openchamber-context-inspector",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "Cursor-style context breakdown for OpenChamber sessions, including OpenCode auto-compaction and DCP thresholds",
   "private": false,
   "type": "module",
