@@ -367,8 +367,11 @@
         }
       } catch {}
 
+      const requestedId = currentSessionId;
       const data = await inspectSession(liveMcps);
-      if (data) renderCompact(data);
+      // The service answers with the most recently updated session when this one has no row yet.
+      const stale = Boolean(data?.session?.sessionId && data.session.sessionId !== requestedId);
+      if (data && !stale) renderCompact(data);
     } catch {
       root.innerHTML = `<div class="note">${L().reading}</div>`;
     } finally {
