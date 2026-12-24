@@ -194,13 +194,12 @@
     if (data.type === 'ready') {
       if (data.payload?.theme) applyTheme(data.payload.theme);
       if (data.payload?.locale) detectLang(data.payload.locale);
-      currentSessionId = data.payload?.session?.id || '';
-      currentDirectory = data.payload?.directory || '';
+      setScope(data.payload?.session?.id || '', data.payload?.directory || '');
       void refresh();
       return;
     }
     if (data.type === 'session') {
-      currentSessionId = data.payload?.session?.id || '';
+      setScope(data.payload?.session?.id || '', currentDirectory);
       void refresh();
       return;
     }
@@ -209,7 +208,7 @@
       return;
     }
     if (data.type === 'directory') {
-      currentDirectory = data.payload?.directory || '';
+      setScope(currentSessionId, data.payload?.directory || '');
       void refresh();
       return;
     }
@@ -251,6 +250,16 @@
   })[c]);
 
   let lastStatusSig = '';
+
+  // Rows on screen belong to the session they were read for, never to the next one.
+  function setScope(sessionId, directory) {
+    if (sessionId === currentSessionId && directory === currentDirectory) return;
+    currentSessionId = sessionId;
+    currentDirectory = directory;
+    lastStatusSig = '';
+    root.innerHTML = '';
+  }
+
   function renderCompact(data) {
     const { summary, categories } = data;
     const sig = JSON.stringify({ t: summary?.totalTokens, c: categories, locale: isZh });
